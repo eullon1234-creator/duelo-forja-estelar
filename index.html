@@ -780,6 +780,39 @@ footer{text-align:center;color:#7d94cf;font-weight:600;font-size:12.5px;margin-t
   .slot.drop-ok,.slot.atk-ok,.extragrid figure.ready,.extra-fx .bigcard,.extra-fx .orbit,
   #cardPreview.show{animation:none}
 }
+
+/* ===== v2: modos, campanha, estatísticas, acessibilidade ===== */
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tools{flex-wrap:wrap}.tools .btn.small{min-height:40px;flex:1 1 21%}
+.modegrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:12px 0}
+.modecard{border:1.5px solid var(--line);border-radius:14px;padding:10px 6px;color:var(--text);
+ background:linear-gradient(180deg,rgba(29,58,150,.9),rgba(8,18,56,.94));min-height:86px}
+.modecard b{display:block;font-size:16px;line-height:1.1}.modecard span{color:var(--muted);font-weight:600;font-size:12px;line-height:1.15;display:block;margin-top:4px}
+.modecard.on{border-color:var(--gold);box-shadow:0 0 16px rgba(242,184,75,.55)}
+.diffrow{display:flex;gap:7px;margin:8px 0}.diffrow button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);
+ background:rgba(8,18,56,.92);color:var(--text);font-weight:700;font-size:15px}
+.diffrow button.on{border-color:var(--gold);background:linear-gradient(180deg,#ffb03a,#e0641e);color:#2a1400}
+.campaign{display:grid;gap:7px;margin:10px 0;text-align:left}
+.opp{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--line);border-radius:14px;
+ padding:7px 10px 7px 7px;color:var(--text);background:linear-gradient(92deg,rgba(16,34,92,.95),rgba(8,18,56,.9));min-height:58px}
+.opp img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 12%;border:2px solid var(--cyan)}
+.opp b{display:block;line-height:1.05}.opp span{color:var(--muted);font-weight:600;font-size:12.5px}
+.opp .st{margin-left:auto;font-size:18px;white-space:nowrap}.opp:disabled{opacity:.45}
+.opp.next{border-color:var(--gold);box-shadow:0 0 14px rgba(242,184,75,.45)}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.statgrid div{background:rgba(8,18,56,.88);border:1px solid var(--line);border-radius:12px;padding:7px 2px}
+.statgrid b{display:block;font-size:20px;line-height:1}.statgrid span{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase}
+.coach{flex:none;border:1px solid rgba(242,184,75,.75);background:rgba(74,43,7,.72);border-radius:10px;
+ padding:4px 8px;font-size:13px;font-weight:700;color:#ffe9b0}
+.lethal{flex:none;border:1.5px solid var(--bad);background:rgba(80,10,30,.8);border-radius:10px;padding:4px 8px;
+ font-size:13.5px;font-weight:700;color:#fecdd3;text-align:center;animation:pulse 1s infinite}
+.resultstars{font-size:42px;letter-spacing:6px;text-align:center;text-shadow:0 0 18px rgba(242,184,75,.9)}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:90;pointer-events:none;border-radius:2px}
+.setrow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.setrow .btn{flex:1;min-width:104px}
+@media (max-width:380px){.modegrid{grid-template-columns:1fr}.modecard{min-height:58px}.statgrid{grid-template-columns:repeat(2,1fr)}
+ .tools .btn.small{font-size:10.5px}.phasetools{width:96px}}
+@media (prefers-reduced-motion:reduce){.lethal{animation:none}}
 </style>
 </head>
 <body>
@@ -871,18 +904,125 @@ function inst(id){return{uid:uidSeq++,id,pos:"atk",faceDown:false,tempAtk:0,temp
   noDirectSerial:-1,equipTarget:0,justSummoned:false,materials:0};}
 let G=null, started=false, soundOn=true, selectedAttacker=0, busy=false;
 let speedFactor=1, highlightUid=0, targetUidFx=0;
+/* ===== v2: modos / dificuldade / campanha / estatísticas / salvar ===== */
+const SAVE_KEY="forja-save-v2",PREF_KEY="forja-prefs-v2",STATS_KEY="forja-stats-v2",CAMP_KEY="forja-campaign-v2";
+let gameMode="quick",difficulty="normal",campaignStage=0,opponentName="CPU FORJA",opponentCard=10;
+let vibrationOn=true,coachOn=true;
+const DIFFS={easy:{label:"Fácil",icon:"🌱"},normal:{label:"Normal",icon:"⚔️"},legendary:{label:"Lendário",icon:"👑"}};
+const OPPONENTS=[
+ {name:"Batedor Novato",card:2,diff:"easy",desc:"Aprende com você · Fácil"},
+ {name:"Escudeira de Obsidiana",card:3,diff:"easy",desc:"Defesa teimosa · Fácil+"},
+ {name:"Sacerdotisa do Eclipse",card:6,diff:"normal",desc:"Recicla monstros · Normal"},
+ {name:"Valquíria do Horizonte",card:9,diff:"normal",desc:"Dano perfurante · Normal+"},
+ {name:"Titã Soberano",card:10,diff:"legendary",desc:"O chefe final · Lendário"}];
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+let stats=Object.assign({wins:0,losses:0,streak:0,bestStreak:0,points:0,stars:0,byDiff:{}},lsGet(STATS_KEY,{}));
+let campaign=Object.assign({unlocked:0,stars:[0,0,0,0,0]},lsGet(CAMP_KEY,{}));
+(function(){const pr=lsGet(PREF_KEY,{});if(pr.difficulty&&DIFFS[pr.difficulty])difficulty=pr.difficulty;
+ if(typeof pr.soundOn==="boolean")soundOn=pr.soundOn;if(pr.speedFactor)speedFactor=pr.speedFactor;
+ if(typeof pr.vibrationOn==="boolean")vibrationOn=pr.vibrationOn;if(typeof pr.coachOn==="boolean")coachOn=pr.coachOn;})();
+function savePrefs(){lsSet(PREF_KEY,{difficulty,soundOn,speedFactor,vibrationOn,coachOn});}
+function buzz(ms){if(vibrationOn&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}}
+function aiSkill(){return difficulty==="legendary"?2:difficulty==="normal"?1:0;}
+function blunder(){const c=[.35,.08,0][aiSkill()];return Math.random()<c;}
+function setDifficulty(d){difficulty=d;savePrefs();if(!started)renderStart();else render();}
+function setMode(m){gameMode=m;if(m==="training")difficulty="easy";savePrefs();renderStart();}
+function toggleVibration(){vibrationOn=!vibrationOn;savePrefs();buzz(30);if(!started)renderStart();else render();}
+function toggleCoach(){coachOn=!coachOn;savePrefs();render();}
+function savedGame(){const d=lsGet(SAVE_KEY,null);
+ return(d&&d.G&&d.G.players&&d.G.winner<0)?d:null;}
+function saveGame(){if(!started||!G||G.winner>=0||busy||G.turn!==ME)return;
+ lsSet(SAVE_KEY,{v:2,G,uidSeq,gameMode,difficulty,campaignStage,opponentName,opponentCard,savedAt:Date.now()});}
+function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
+function discardSave(){clearSave();renderStart();}
+function continueGame(){const d=savedGame();if(!d){renderStart();return;}
+ G=d.G;uidSeq=d.uidSeq||1000;gameMode=d.gameMode||"quick";difficulty=d.difficulty||"normal";
+ campaignStage=d.campaignStage||0;opponentName=d.opponentName||"CPU FORJA";opponentCard=d.opponentCard||10;
+ selectedAttacker=0;busy=false;started=true;render();
+ announce("▶️ PARTIDA RETOMADA","Turno "+G.turnCount+" · você com "+Math.max(0,G.players[ME].lp)+" PV contra "+Math.max(0,G.players[CPU].lp)+" PV. Boa sorte!",0,1600,{turn:true});}
+function goHome(){if(G&&started&&G.winner<0&&G.turn!==ME){alert2("Espere a CPU terminar o turno para voltar ao menu.");return;}started=false;busy=false;selectedAttacker=0;closeSheet(null);renderStart();}
+function confetti(){if(reducedMotion())return;const cols=["#f2b84b","#57d7ff","#ff4fd8","#4ade80","#fff"];
+ for(let i=0;i<70;i++){const d=document.createElement("div");d.className="confetti";
+  d.style.left=(Math.random()*100)+"vw";d.style.background=cols[i%cols.length];
+  document.body.appendChild(d);
+  d.animate([{transform:"translateY(0) rotate(0)",opacity:1},
+   {transform:"translateY(105dvh) rotate("+(360+Math.random()*540)+"deg)",opacity:.9}],
+   {duration:1900+Math.random()*1600,delay:Math.random()*450,easing:"cubic-bezier(.2,.7,.3,1)"})
+   .onfinish=()=>d.remove();}}
+function finishGame(winner,reason){
+ if(!G||G.recorded)return;G.recorded=true;clearSave();
+ const myLp=Math.max(0,G.players[ME].lp);
+ let stars=0,points=0;
+ if(winner===ME){stars=myLp>=2500?3:myLp>=1200?2:1;
+  points=100+stars*50+(difficulty==="legendary"?150:difficulty==="normal"?50:0)+Math.max(0,600-G.turnCount*40);}
+ G.result={winner,stars,points,reason:reason||""};
+ if(gameMode!=="training"){
+  if(winner===ME){stats.wins++;stats.streak++;stats.bestStreak=Math.max(stats.bestStreak,stats.streak);}
+  else{stats.losses++;stats.streak=0;}
+  stats.points+=points;stats.stars+=stars;
+  const bd=stats.byDiff[difficulty]||{w:0,l:0};winner===ME?bd.w++:bd.l++;stats.byDiff[difficulty]=bd;
+  lsSet(STATS_KEY,stats);
+  if(gameMode==="campaign"&&winner===ME){
+   campaign.stars[campaignStage]=Math.max(campaign.stars[campaignStage]||0,stars);
+   campaign.unlocked=Math.max(campaign.unlocked,Math.min(4,campaignStage+1));
+   lsSet(CAMP_KEY,campaign);}}
+ if(winner===ME){confetti();buzz([60,40,120]);}else buzz(160);
+ setTimeout(()=>{if(started&&G&&G.winner>=0)showResult();},1100);}
+function showResult(){if(!G||G.winner<0)return;const r=G.result||{stars:0,points:0};
+ const win=G.winner===ME,next=gameMode==="campaign"&&win&&campaignStage<4;
+ openSheet("<h2>"+(win?"🏆 VITÓRIA DO EULLON!":"💀 Derrota…")+"</h2>"+
+  '<div class="resultstars">'+(win?"★".repeat(r.stars)+"☆".repeat(3-r.stars):"☆☆☆")+"</div>"+
+  "<p>"+(win?"Você venceu <b>"+esc(opponentName)+"</b> ("+DIFFS[difficulty].label+") com <b>"+Math.max(0,G.players[ME].lp)+" PV</b> em "+G.turnCount+" turnos."
+   :esc(opponentName)+" venceu desta vez. Ajuste a estratégia e tente a revanche!")+"</p>"+
+  (gameMode==="training"?"<p>🎓 Modo Treino: não conta nas estatísticas.</p>":
+   '<div class="statgrid"><div><b>+'+r.points+'</b><span>Pontos</span></div><div><b>'+stats.wins+'</b><span>Vitórias</span></div>'+
+   '<div><b>'+stats.streak+'</b><span>Sequência</span></div><div><b>'+stats.points+'</b><span>Total</span></div></div>')+
+  '<div class="actions">'+
+  (next?'<button class="btn gold" onclick="startGame(\'campaign\','+(campaignStage+1)+')">▶️ Próximo oponente</button>':"")+
+  '<button class="btn primary" onclick="startGame()">🔁 '+(win?"Jogar de novo":"Revanche")+'</button>'+
+  '<button class="btn" onclick="showLog()">📜 Ver registro</button>'+
+  '<button class="btn" onclick="goHome()">🏠 Menu</button></div>');}
+function coachTip(){
+ if(!coachOn||gameMode!=="training"||!G||G.turn!==ME||G.winner>=0)return"";
+ const me=G.players[ME],cpu=G.players[CPU];
+ const myAtk=monstersOf(ME).filter(x=>!x.m.faceDown&&x.m.pos==="atk").reduce((a,x)=>a+effAtk(ME,x.m),0);
+ if(monstersOf(CPU).length===0&&myAtk>=cpu.lp&&G.phase!=="battle"&&!G.firstTurn)return"🎓 Dica: você tem dano letal! Vá para a Batalha e ataque direto.";
+ if(G.phase==="battle"){const weak=monstersOf(CPU).filter(t=>!t.m.faceDown&&monstersOf(ME).some(a=>!a.m.faceDown&&a.m.pos==="atk"&&!a.m.attacked&&battleStat(ME,a.m)>(t.m.pos==="atk"?effAtk(CPU,t.m):effDef(CPU,t.m))));
+  return weak.length?"🎓 Dica: há alvo favorável — ataque o monstro mais fraco primeiro.":"🎓 Dica: sem troca favorável? Preserve seus monstros e encerre a Batalha.";}
+ if(!G.normalUsed&&me.hand.some(h=>C(h.id).kind==="monster"&&C(h.id).level<=4))return"🎓 Dica: invoque um monstro de Nível 4 ou menor antes da Batalha.";
+ if(me.hand.some(h=>C(h.id).kind==="trap"))return"🎓 Dica: baixe suas Armadilhas — elas só respondem a partir do próximo turno.";
+ if(me.extra.some(e=>canSummonExtra(ME,e)))return"🎓 Dica: seu Extra Deck tem invocação pronta! Toque em Extra.";
+ return"🎓 Dica: avance de fase quando não houver jogada boa.";}
+function lethalWarn(){
+ if(!G||G.winner>=0||G.turn!==ME||G.firstTurn)return"";
+ const atk=monstersOf(CPU).filter(x=>!x.m.faceDown&&(x.m.pos==="atk"||x.m.id===22))
+  .reduce((a,x)=>a+battleStat(CPU,x.m),0);
+ if(monstersOf(ME).length===0&&atk>=G.players[ME].lp&&atk>0)
+  return"⚠️ Perigo: a CPU tem "+atk+" de ATK em campo e você está sem monstros — dano letal no próximo turno dela!";
+ return"";}
+
 function pace(ms){return delay(Math.round(ms*speedFactor));}
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function newPlayer(){return{lp:4000,deck:shuffle(CARDS.map(c=>inst(c.id))),hand:[],monsters:[null,null,null,null],
   spells:[null,null,null,null],field:null,gy:[],banished:[],extra:EXTRA.map(c=>inst(c.id)),chamadoSerial:-1,cidadelaSerial:-1};}
-function startGame(){
-  uidSeq=1;
+function startGame(mode,stage){
+  closeSheet(null);
+  if(mode)gameMode=mode;
+  if(gameMode==="campaign"){
+    campaignStage=(typeof stage==="number")?stage:Math.min(campaign.unlocked,4);
+    const op=OPPONENTS[campaignStage];
+    opponentName=op.name;opponentCard=op.card;difficulty=op.diff;
+  }else{opponentName=gameMode==="training"?"CPU TREINADORA":"CPU FORJA";opponentCard=10;}
+  uidSeq=1;clearSave();
   G={players:[newPlayer(),newPlayer()],turn:ME,serial:1,turnCount:1,phase:"main1",normalUsed:false,
-     firstTurn:true,winner:-1,log:[]};
+     firstTurn:true,winner:-1,log:[],mode:gameMode,difficulty,stage:campaignStage,recorded:false};
   selectedAttacker=0;busy=false;started=true;
   for(let p=0;p<2;p++)for(let i=0;i<5;i++)G.players[p].hand.push(G.players[p].deck.pop());
-  log("⚔️ O duelo começou! Você joga primeiro: sem compra e sem Batalha neste 1º turno.","sys");
+  log("⚔️ O duelo começou contra <b>"+esc(opponentName)+"</b> ("+DIFFS[difficulty].label+
+      (gameMode==="campaign"?" · Campanha "+(campaignStage+1)+"/5":gameMode==="training"?" · Treino":" · Duelo rápido")+
+      ")! Você joga primeiro: sem compra e sem Batalha neste 1º turno.","sys");
   log("Arraste a carta da mão até uma zona brilhante (ou toque nela). Passe o dedo por cima para ampliar. Boa sorte!","sys");
   render();beep(660,.12);setTimeout(()=>beep(880,.14),130);
   announce("SEU TURNO","Você começa! Sem compra e sem Batalha neste 1º turno: invoque um monstro e baixe suas armadilhas.",0,1700,{turn:true});
@@ -1080,7 +1220,7 @@ async function goFullscreen(){
     alert2("Não consegui travar a tela aqui dentro. Joga com o celular em pé que o campo foi feito pra isso! 📱");
   }
 }
-function toggleSpeed(){speedFactor=speedFactor===1?0.45:1;render();}
+function toggleSpeed(){speedFactor=speedFactor===1?0.45:1;savePrefs();if(!started)renderStart();else render();}
 /* ---------- valores efetivos ---------- */
 function fieldCount(){return (G.players[0].field?1:0)+(G.players[1].field?1:0);}
 function equipBonus(owner,mon){let b=0;for(const s of G.players[owner].spells)if(s&&s.id===14&&!s.faceDown&&s.equipTarget===mon.uid)b+=600;return b;}
@@ -1143,8 +1283,8 @@ function fieldChip(p){
 function duelistBar(p,hidePiles){
   const pl=G.players[p];
   return '<div class="corner '+(p===CPU?"cpu":"me")+'" id="bar'+p+'">'+
-    '<div class="portrait"><img src="'+img(p===ME?1:10)+'" alt=""></div>'+
-    '<div class="corner-info"><div class="corner-name">'+(p===ME?"EULLON":"CPU FORJA")+"</div>"+
+    '<div class="portrait"><img src="'+img(p===ME?1:opponentCard)+'" alt=""></div>'+
+    '<div class="corner-info"><div class="corner-name">'+(p===ME?"EULLON":esc(opponentName))+"</div>"+
     '<div class="corner-lp"><small>LP</small>'+Math.max(0,pl.lp)+"</div>"+
     '<div class="lpbar"><i style="width:'+Math.max(0,Math.min(100,pl.lp/40))+'%"></i></div></div>'+
     (hidePiles?"":'<div class="piles"><button class="pile" data-pile="deck-'+p+'" onclick="showPile('+p+',\'deck\')"><span>Deck</span><b>'+pl.deck.length+"</b></button>"+
@@ -1206,9 +1346,11 @@ function render(){
       '<button class="btn gold small" onclick="doDirectAttack()">Ataque direto!</button> '+
       '<button class="btn small" onclick="cancelAttacker()">Cancelar</button></div>';
   }
+  const lw=lethalWarn();if(lw)h+='<div class="lethal">'+lw+"</div>";
   h+='<div class="zone-row mons">'+me.monsters.map((_,i)=>slotMon(ME,i)).join("")+"</div>";
   h+='<div class="zone-row sts">'+me.spells.map((_,i)=>slotST(ME,i)).join("")+"</div>";
   h+="</main>";
+  const ct=coachTip();if(ct)h+='<div class="coach">'+ct+"</div>";
   /* última jogada (toque abre o registro completo) */
   h+='<div class="logticker" id="log" onclick="showLog()" title="Toque para ver o registro completo">'+
      G.log.map(l=>'<p class="'+l.cls+'">'+l.msg+"</p>").join("")+"</div>";
@@ -1233,7 +1375,8 @@ function render(){
   h+='<button class="btn small" onclick="showLog()">Log</button>';
   h+='<button class="btn small" onclick="toggleSpeed()">'+(speedFactor===1?"Ritmo":"Rápido")+"</button>";
   h+='<button class="btn small" onclick="toggleSound()">'+(soundOn?"Som ✓":"Som ✕")+"</button>";
-  h+='<button class="btn small" onclick="confirmRestart()">Novo</button></div>';
+  h+='<button class="btn small" onclick="toggleVibration()">'+(vibrationOn?"Vibra ✓":"Vibra ✕")+"</button>";
+  h+='<button class="btn small" onclick="goHome()">Menu</button></div>';
   h+='<div class="phasetools">';
   if(myTurn&&!busy){
     if(G.phase==="main1"&&!G.firstTurn){
@@ -1254,6 +1397,7 @@ function render(){
   h+="</div>"+duelistBar(ME)+"</div></div>";
   app.innerHTML=h;
   G.players.forEach(pl=>pl.monsters.forEach(m=>{if(m)m.justSummoned=false;}));
+  saveGame();
 }
 function showLog(){
   openSheet("<h2>Registro do duelo</h2>"+
@@ -1263,23 +1407,49 @@ function showLog(){
   const el=sheet.querySelector(".logfull");if(el)el.scrollTop=el.scrollHeight;
 }
 function renderStart(){
+  const sv=savedGame();
+  const modeBtn=(m,icon,t,d)=>'<button class="modecard'+(gameMode===m?" on":"")+'" onclick="setMode(\''+m+'\')"><b>'+icon+" "+t+"</b><span>"+d+"</span></button>";
+  const diffBtn=d=>'<button class="'+(difficulty===d?"on":"")+'" onclick="setDifficulty(\''+d+'\')">'+DIFFS[d].icon+" "+DIFFS[d].label+"</button>";
+  let camp="";
+  if(gameMode==="campaign"){
+    camp='<div class="campaign">'+OPPONENTS.map((op,i)=>{
+      const locked=i>campaign.unlocked,st=campaign.stars[i]||0;
+      return '<button class="opp'+(i===campaign.unlocked?" next":"")+'" '+(locked?"disabled":"")+
+       ' onclick="startGame(\'campaign\','+i+')"><img src="'+img(op.card)+'" alt="">'+
+       "<div><b>"+(i+1)+". "+esc(op.name)+"</b><span>"+esc(op.desc)+"</span></div>"+
+       '<span class="st">'+(locked?"🔒":"★".repeat(st)+"☆".repeat(3-st))+"</span></button>";}).join("")+"</div>";
+  }
   app.innerHTML=
   '<div class="hero"><div class="sigil">⚒</div><h1>FORJA ESTELAR</h1>'+
-  "<p>Duelo reduzido com as suas 20 cartas + <b>Extra Deck de 15</b> (Fusão, Xyz e Link): <b>4000 Pontos de Vida</b>, mão de 5, "+
-  "<b>4 zonas de monstro e 4 de Magia/Armadilha</b> para cada lado. Você contra a CPU, "+
-  "os dois com o mesmo deck embaralhado.</p>"+
-  "<p>📱 <b>Jogue com o celular em pé</b>: campo azul cósmico, sua mão em leque embaixo "+
-  "e cada jogada da CPU mostrada devagar, explicadinha, com animação.</p>"+
+  "<p>Duelo com as suas 20 cartas + <b>Extra Deck de 15</b> (Fusão, Xyz e Link): <b>4000 Pontos de Vida</b>, mão de 5, "+
+  "<b>4 zonas de monstro e 4 de Magia/Armadilha</b>. Celular em pé, arraste ou toque.</p>"+
+  (sv?'<div class="startbtns"><button class="btn gold" onclick="continueGame()">▶️ Continuar partida salva (Turno '+sv.G.turnCount+
+      " · "+Math.max(0,sv.G.players[ME].lp)+" × "+Math.max(0,sv.G.players[CPU].lp)+' PV)</button>'+
+      '<button class="btn small" onclick="discardSave()">Descartar partida salva</button></div>':"")+
+  '<div class="modegrid">'+
+   modeBtn("quick","⚡","Duelo rápido","Partida única contra a CPU")+
+   modeBtn("campaign","🗺️","Campanha","5 oponentes, progresso salvo")+
+   modeBtn("training","🎓","Treino","Dicas do treinador, sem contar pontos")+"</div>"+
+  (gameMode!=="campaign"?'<div class="diffrow">'+diffBtn("easy")+diffBtn("normal")+diffBtn("legendary")+"</div>":"")+
+  camp+
   '<div class="vs"><div class="side"><div class="avatar"><img src="'+img(1)+'" alt=""></div><b>EULLON</b><span>LP 4000</span></div>'+
-  '<div class="x">VS</div><div class="side cpu"><div class="avatar"><img src="'+img(10)+'" alt=""></div><b>CPU FORJA</b><span>LP 4000</span></div></div>'+
-  '<div class="startbtns"><button class="btn primary" onclick="startGame()">⚔️ Começar o duelo</button>'+
+  '<div class="x">VS</div><div class="side cpu"><div class="avatar"><img src="'+img(gameMode==="campaign"?OPPONENTS[Math.min(campaign.unlocked,4)].card:10)+'" alt=""></div><b>'+
+  (gameMode==="campaign"?esc(OPPONENTS[Math.min(campaign.unlocked,4)].name):"CPU FORJA")+'</b><span>LP 4000</span></div></div>'+
+  '<div class="statgrid"><div><b>'+stats.wins+'</b><span>Vitórias</span></div><div><b>'+stats.losses+'</b><span>Derrotas</span></div>'+
+  '<div><b>'+stats.bestStreak+'</b><span>Melhor seq.</span></div><div><b>'+stats.points+'</b><span>Pontos ⭐'+stats.stars+"</span></div></div>"+
+  '<div class="startbtns"><button class="btn primary" onclick="startGame()">⚔️ '+
+   (gameMode==="campaign"?"Lutar contra o próximo oponente":gameMode==="training"?"Começar treino":"Começar o duelo")+"</button>"+
   installBtnHtml()+
+  '<div class="setrow"><button class="btn small" onclick="toggleSound()">'+(soundOn?"Som ✓":"Som ✕")+'</button>'+
+  '<button class="btn small" onclick="toggleSpeed()">'+(speedFactor===1?"Ritmo normal":"Rápido ⚡")+'</button>'+
+  '<button class="btn small" onclick="toggleVibration()">'+(vibrationOn?"Vibração ✓":"Vibração ✕")+'</button>'+
+  '<button class="btn small" onclick="toggleCoach()">'+(coachOn?"Dicas ✓":"Dicas ✕")+"</button></div>"+
   '<button class="btn" onclick="goFullscreen()">📱 Tela cheia (em pé)</button>'+
   '<button class="btn" onclick="showAlbum()">🃏 Ver as 35 cartas (20 + Extra 15)</button>'+
   '<button class="btn" onclick="showRules()">📜 Como jogar</button></div>'+
   "<footer>Fabricado por EULLON · 26/12/2026</footer></div>";
 }
-function toggleSound(){soundOn=!soundOn;if(soundOn)beep(700,.1);render();}
+function toggleSound(){soundOn=!soundOn;savePrefs();if(soundOn)beep(700,.1);if(!started)renderStart();else render();}
 async function confirmRestart(){
   if(await promptYesNo("Reiniciar o duelo?","A partida atual será abandonada e um novo duelo começará.",0,"Reiniciar","Continuar"))startGame();
 }
@@ -1404,7 +1574,7 @@ function checkWin(){
   for(let p=0;p<2;p++)if(G.players[p].lp<=0){
     G.winner=1-p;
     log(p===CPU?"🏆 CPU ficou sem Pontos de Vida. <b>VITÓRIA DO EULLON!</b>":"💀 Seus Pontos de Vida zeraram. A CPU venceu…","sys");
-    beep(p===CPU?1046:220,.4,"sawtooth");render();return true;
+    beep(p===CPU?1046:220,.4,"sawtooth");render();finishGame(G.winner,"lp");return true;
   }
   return false;
 }
@@ -1421,7 +1591,7 @@ function damage(p,n,why){
   G.players[p].lp-=n;
   log("💥 "+(p===ME?"Você sofreu":"CPU sofreu")+" <b>"+n+" de dano</b>"+(why?" ("+why+")":"")+
       ". PV: "+Math.max(0,G.players[p].lp)+".","dmg");
-  render();floatDmg(p,"-"+n);beep(160,.25,"sawtooth");checkWin();
+  render();floatDmg(p,"-"+n);beep(160,.25,"sawtooth");if(p===ME)buzz(n>=1000?90:45);checkWin();
 }
 function heal(p,n,why){
   G.players[p].lp+=n;
@@ -1435,7 +1605,7 @@ function drawCards(p,n){
       G.winner=1-p;
       log("📭 "+(p===ME?"Seu deck acabou":"O deck da CPU acabou")+" na hora de comprar! "+
           (p===CPU?"<b>VITÓRIA DO EULLON!</b>":"A CPU venceu…"),"sys");
-      render();return false;
+      render();finishGame(G.winner,"deckout");return false;
     }
     const c=G.players[p].deck.pop();G.players[p].hand.push(c);drawn.push(c.id);
     log("🃏 "+(p===ME?"Você comprou <b>"+esc(C(c.id).name)+"</b>":"CPU comprou 1 carta")+".",p===ME?"me":"cpu");
@@ -1557,7 +1727,8 @@ async function checkSelo(activator,cardId){
     use=await promptYesNo("🛡 Ativar Selo do Silêncio Astral?",
       "A CPU ativou “"+C(cardId).name+"”. Pague 500 PV para negar a ativação e destruí-la?",17,"Pagar 500 e negar","Não ativar");
   }else{
-    use=true;await pace(550);
+    use=aiSkill()===0?Math.random()<.6:aiSkill()===1?true:[11,12,14,15,16,20].includes(cardId)||G.players[CPU].lp>2000;
+    if(use)await pace(550);
   }
   if(!use)return false;
   if(def===CPU)await announce("🛡 Armadilha da CPU: Selo do Silêncio Astral",
@@ -1626,7 +1797,7 @@ async function afterSummon(owner,mon,summonKind){
           (owner===CPU?"A CPU invocou":"Você invocou")+" “"+C(mon.id).name+"” com "+effAtk(owner,mon)+
           " de ATK. Mudar ele para Posição de Defesa?",19,"Ativar armadilha","Não ativar");
       }else{
-        use=effAtk(owner,mon)>=2000;if(use)await pace(550);
+        use=effAtk(owner,mon)>=(aiSkill()===2?1850:aiSkill()===1?2000:2400);if(use)await pace(550);
       }
       if(use){
         if(def===CPU)await announce("🌀 Armadilha da CPU: Armadilha de Gravidade",
@@ -2228,14 +2399,15 @@ async function extraOnSummon(owner,mon){
 async function aiExtraSummon(){
   const pl=G.players[CPU];
   const priority=[35,25,30,24,23,28,29,22,21,34,32,27,26,33,31];
-  for(let round=0;round<2;round++){
+  for(let round=0;round<(aiSkill()===0?1:2);round++){
     let summoned=false;
     for(const id of priority){
       const instE=pl.extra.find(e=>e.id===id);
       if(!instE||!canSummonExtra(CPU,instE))continue;
       const card=C(id),combos=materialCombos(CPU,card);
       const weakest=Math.min(...combos.map(cb=>Math.max(...cb.map(m=>effAtk(CPU,m)))));
-      if(id!==31&&card.atk<weakest-300)continue;
+      if(id!==31&&card.atk<weakest-(aiSkill()===2?100:300))continue;
+      if(aiSkill()===0&&card.atk<2200&&id!==31)continue;
       if(await summonExtra(CPU,instE.uid,"atk")){summoned=true;await pace(650);break;}
     }
     if(!summoned)break;
@@ -2389,7 +2561,7 @@ async function battle(atkOwner,attackerUid,targetUid){
     }else{
       const tf=targetUid?findMon(targetUid):null;
       const defStat=tf?(tf.mon.pos==="atk"?effAtk(def,tf.mon):effDef(def,tf.mon)):0;
-      use=!targetUid||effAtk(atkOwner,attacker)>defStat;
+      use=aiSkill()===0?Math.random()<.5:(!targetUid?effAtk(atkOwner,attacker)>=700:effAtk(atkOwner,attacker)-700<=defStat&&effAtk(atkOwner,attacker)>defStat-300);
       if(use)await pace(550);
     }
     if(use){
@@ -2772,10 +2944,12 @@ async function startTurn(p){
 /* ================= IA DA CPU ================= */
 function aiHandIdx(id){return G.players[CPU].hand.findIndex(h=>h.id===id);}
 async function aiSetTraps(){
-  const pl=G.players[CPU];
+  const pl=G.players[CPU];let setNow=0;
   for(let i=pl.hand.length-1;i>=0;i--){
     const c=C(pl.hand[i].id);
-    if((c.kind==="trap"||pl.hand[i].id===13)&&emptyST(CPU)>=0){
+    if(aiSkill()===0&&setNow>=1)break;
+    if(aiSkill()===2&&pl.hand[i].id===13)continue; /* Lendário guarda o Martelo na mão */
+    if((c.kind==="trap"||pl.hand[i].id===13)&&emptyST(CPU)>=0){setNow++;
       const card=pl.hand.splice(i,1)[0];
       card.faceDown=true;card.setSerial=G.serial;
       pl.spells[emptyST(CPU)]=card;
@@ -2829,7 +3003,7 @@ async function aiMainPhase(){
       .sort((a,b)=>b.c.atk-a.c.atk)[0];
     const small=handMons.filter(x=>x.c.level<=4).sort((a,b)=>b.c.atk-a.c.atk)[0];
     let chosen=null;
-    if(big&&(big.c.atk>foeBest||big.c.atk>=2400||!small))chosen=big;
+    if(big&&(big.c.atk>foeBest||big.c.atk>=2400||!small)&&(aiSkill()===0||big.c.atk>myBest+200||!small))chosen=big;
     else if(small)chosen=small;
     else if(big)chosen=big;
     if(chosen){
@@ -2845,7 +3019,9 @@ async function aiMainPhase(){
         log("🔥 CPU tributou "+tributed.map(m=>m.faceDown?"um monstro baixado":"<b>"+esc(C(m.id).name)+"</b>").join(", ")+".","cpu");
       }
       G.normalUsed=true;
-      const pos=(chosen.c.def>=1900&&chosen.c.atk<foeBest)?"def":"atk";
+      const behind=G.players[CPU].lp<G.players[ME].lp-800||foeBest>chosen.c.atk;
+      const pos=(aiSkill()>=1&&behind&&chosen.c.def>=1500&&chosen.c.def>=chosen.c.atk-200)||
+                (chosen.c.def>=1900&&chosen.c.atk<foeBest)?"def":"atk";
       await placeMonster(CPU,card,pos,false,need>0?"tribute":"normal");
       for(const m of tributed)await sacerdotisaTrigger(CPU,m);
       await pace(650);
@@ -2888,37 +3064,53 @@ async function aiBattlePhase(){
     "Agora os monstros dela em Posição de Ataque podem atacar, um de cada vez. Prepare suas armadilhas!",
     0,1600,{cpu:true});
   let guard=0;
-  while(G.winner<0&&guard++<8){
-    const attackers=monstersOf(CPU).filter(x=>!x.m.faceDown&&(x.m.pos==="atk"||x.m.id===22)&&!x.m.attacked)
-      .sort((a,b)=>battleStat(CPU,b.m)-battleStat(CPU,a.m));
+  while(G.winner<0&&guard++<10){
+    let attackers=monstersOf(CPU).filter(x=>!x.m.faceDown&&(x.m.pos==="atk"||x.m.id===22)&&!x.m.attacked);
     if(!attackers.length)break;
-    const atk=attackers[0],atkVal=battleStat(CPU,atk.m);
     const targets=monstersOf(ME);
+    const totalAtk=attackers.reduce((a,x)=>a+(x.m.noDirectSerial===G.serial?0:battleStat(CPU,x.m)),0);
+    const lethal=!targets.length&&totalAtk>=G.players[ME].lp;
+    if(lethal)log("👑 <b>"+esc(opponentName)+"</b> viu o dano letal e vai finalizar!","cpu");
+    /* Lendário: com cartas baixadas suas, ataca primeiro com o menor que vence (isca armadilha);
+       sem risco, maior primeiro. Fácil às vezes escolhe mal. */
+    const setRisk=G.players[ME].spells.some(x=>x&&x.faceDown);
+    attackers.sort((a,b)=>battleStat(CPU,b.m)-battleStat(CPU,a.m));
+    if(aiSkill()===2&&setRisk&&!lethal&&targets.length){
+      const winners=attackers.filter(a=>targets.some(t=>!t.m.faceDown&&
+        battleStat(CPU,a.m)>(t.m.pos==="atk"?effAtk(ME,t.m):effDef(ME,t.m))));
+      if(winners.length)attackers=[winners[winners.length-1]].concat(attackers.filter(a=>a!==winners[winners.length-1]));
+    }
+    if(blunder()&&attackers.length>1)attackers.reverse();
+    const atk=attackers[0],atkVal=battleStat(CPU,atk.m);
     if(!targets.length){
       if(atk.m.noDirectSerial===G.serial){atk.m.attacked=true;continue;}
       await battle(CPU,atk.m.uid,null);
       await pace(500);continue;
     }
-    /* escolhe alvo favorável */
     let best=null,bestScore=-1e9;
     for(const t of targets){
       let score;
-      if(t.m.faceDown)score=atkVal>=1700?400+atkVal:-500;
+      if(t.m.faceDown)score=atkVal>=(aiSkill()===2?1850:1700)?400+atkVal:-500;
       else if(t.m.pos==="atk"){
         const v=effAtk(ME,t.m);
-        score=atkVal>v?1000+v:(atkVal===v&&v>=2000?300:-800);
+        score=atkVal>v?1000+v+(atkVal-v):(atkVal===v&&v>=2000&&aiSkill()>=1?300:-800);
+        if([2,4,6,21,28].includes(t.m.id))score+=250; /* remove motores de efeito */
+        if(t.m.id===3&&atkVal>v)score-=500; /* Escudeiro sobrevive 1x */
       }else{
         const v=effDef(ME,t.m);
-        score=atkVal>v?900+v:(atk.m.id===9&&atkVal>v?1200:-700);
-        if(t.m.id===3)score-=350;
+        score=atkVal>v?900+v:-700;
+        if(atk.m.id===9&&atkVal>v)score+=600+(atkVal-v); /* perfurante */
+        if(t.m.id===3)score-=aiSkill()===2?900:350;
       }
+      if(setRisk&&aiSkill()===2&&atkVal<1900)score-=150; /* respeita Muralha */
       if(score>bestScore){bestScore=score;best=t;}
     }
-    if(best&&bestScore>0){
+    const threshold=aiSkill()===0?-200:0;
+    if(best&&bestScore>threshold&&!blunder()){
       await battle(CPU,atk.m.uid,best.m.uid);
       await pace(500);
     }else{
-      atk.m.attacked=true; /* não ataca: marca p/ não repetir */
+      atk.m.attacked=true;
     }
   }
 }
@@ -2939,7 +3131,7 @@ async function aiTurn(){
     Math.max(...monstersOf(ME).filter(x=>!x.m.faceDown).map(x=>effAtk(ME,x.m))):0;
   for(const x of monstersOf(CPU)){
     if(!x.m.faceDown&&C(x.m.id).extra!=="link"&&x.m.pos==="atk"&&!x.m.attacked&&x.m.summonedSerial<G.serial&&
-       effAtk(CPU,x.m)<foeBest&&effDef(CPU,x.m)>effAtk(CPU,x.m)){
+       effAtk(CPU,x.m)<foeBest&&(effDef(CPU,x.m)>effAtk(CPU,x.m)||(aiSkill()===2&&G.players[CPU].lp<=1500&&effDef(CPU,x.m)>=1200))){
       x.m.pos="def";x.m.changedPos=true;
       log("🔄 CPU mudou <b>"+esc(C(x.m.id).name)+"</b> para Defesa.","cpu");render();
       await announce("🔄 CPU mudou de posição",
