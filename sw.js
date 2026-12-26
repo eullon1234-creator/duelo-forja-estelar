@@ -3,7 +3,7 @@
    "sw.js" (ao lado do index.html) para ele controlar a página inteira.
    O manifesto continua em assets/manifest.webmanifest. O código abaixo
    funciona nos dois lugares (raiz ou assets/). */
-const CACHE = "forja-estelar-v3-20261226";
+const CACHE = "forja-estelar-v4-20261226";
 const ROOT = self.location.pathname.indexOf("/assets/") >= 0
   ? new URL("../", self.location.href)
   : new URL("./", self.location.href);

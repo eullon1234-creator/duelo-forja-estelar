@@ -499,7 +499,7 @@ footer{text-align:center;color:#7d94cf;font-weight:600;font-size:12.5px;margin-t
 .cpuinfo .pile span{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.04em}
 .handbacks{height:26px;padding:0;margin:0;display:flex;justify-content:flex-end;align-items:center}
 .handbacks i{width:19px;height:26px;margin-left:-7px;border-width:1.2px;border-radius:3px}
-/* ---- campo 4+4: zonas espaçadas, contorno limpo ---- */
+/* ---- campo 3+3: zonas espaçadas, contorno limpo ---- */
 .board{position:relative;z-index:2;flex:1;min-height:0;display:flex;flex-direction:column;gap:4px;padding:0;margin:0}
 .zone-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:1;min-height:0}
 .zone-row.mons{flex:1.35}
@@ -838,6 +838,45 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outl
 .cfg-sec{font-family:Cinzel,serif;color:#ffe9b0;letter-spacing:.06em;margin:16px 0 6px;font-size:16px}
 .cfg-note{color:var(--muted);font-size:14px;font-weight:600}
 @media (max-width:380px){.modegrid{grid-template-columns:1fr 1fr 1fr}.modecard{min-height:82px;padding:8px 3px}.modecard b{font-size:14px}.modecard span{font-size:11px}.statgrid{grid-template-columns:repeat(4,1fr)}.statgrid b{font-size:17px}.tools .gear-main{flex-basis:118px}}
+
+/* ===== v4: campo 3+3, controles no meio, cartas menores e padronizadas ===== */
+.board{gap:3px}
+.zone-row{grid-template-columns:repeat(3,1fr);gap:6px;width:min(86%,330px);margin:0 auto}
+.zone-row.mons{flex:1.12}
+.zone-row.sts{flex:.58}
+.atkline{height:17px;font-size:13px}
+.midcontrols{flex:none;display:flex;flex-direction:column;gap:4px;padding:4px 6px;border-radius:12px;
+  background:linear-gradient(92deg,rgba(8,20,72,.94),rgba(24,52,150,.9),rgba(8,20,72,.94));
+  border:1px solid rgba(140,200,255,.55);box-shadow:inset 0 1px 0 rgba(160,220,255,.5),0 0 16px rgba(37,99,235,.45)}
+.midcontrols .midline{height:auto;padding:0;background:none;border:0;box-shadow:none}
+.midbtns{display:flex;gap:5px;align-items:stretch}
+.midbtns .midbtn{flex:1;min-width:0;min-height:40px;font-size:13.5px;padding:4px 3px;border-radius:9px;white-space:nowrap;overflow:hidden}
+.midbtns .midbtn.primary{flex:1.25;font-size:14.5px}
+.midbtns .gear-mid{flex:0 0 46px;font-size:19px}
+.midbtns .midwait{flex:1.6;align-self:center;margin:0}
+.hand{height:min(126px,calc(24vw + 16px));padding-top:8px}
+.handcard{width:clamp(62px,17.5vw,82px)}
+.handcard+.handcard{margin-left:clamp(-26px,-6vw,-15px)}
+.bottombar{display:block;padding:5px 8px}
+.bottombar .corner.me{width:100%}
+.extragrid{grid-template-columns:repeat(auto-fill,82px);justify-content:center;gap:8px}
+.extragrid figure{padding:5px;border-radius:10px}
+.extragrid img{width:100%}
+.extragrid figcaption{font-size:11px}
+.extragrid .summonbtn{min-height:34px;font-size:12.5px;padding:4px 2px}
+.album{grid-template-columns:repeat(auto-fill,82px);justify-content:center}
+.choicelist{grid-template-columns:repeat(auto-fill,82px);justify-content:center}
+@media (max-height:680px){
+  .hand{height:min(104px,calc(21vw + 12px))}
+  .handcard{width:clamp(54px,15.5vw,72px)}
+  .midbtns .midbtn{min-height:36px;font-size:12.5px}
+  .zone-row{width:min(82%,300px)}
+}
+@media (max-width:380px){
+  .zone-row{width:min(88%,310px);gap:5px}
+  .midbtns .midbtn{font-size:12px}
+  .midbtns .gear-mid{flex-basis:42px}
+}
 </style>
 </head>
 <body>
@@ -956,9 +995,11 @@ function setMode(m){gameMode=m;if(m==="training")difficulty="easy";savePrefs();r
 function toggleVibration(){vibrationOn=!vibrationOn;savePrefs();buzz(30);if(!started)renderStart();else render();}
 function toggleCoach(){coachOn=!coachOn;savePrefs();if(started)render();}
 function savedGame(){const d=lsGet(SAVE_KEY,null);
- return(d&&d.G&&d.G.players&&d.G.winner<0)?d:null;}
+ const ok=d&&d.v===3&&d.G&&d.G.players&&d.G.winner<0&&d.G.players.every(pl=>Array.isArray(pl.monsters)&&pl.monsters.length===3&&Array.isArray(pl.spells)&&pl.spells.length===3);
+ if(d&&!ok)clearSave(); /* save antigo de 4 zonas: descarta com segurança */
+ return ok?d:null;}
 function saveGame(){if(!started||!G||G.winner>=0||busy||G.turn!==ME)return;
- lsSet(SAVE_KEY,{v:2,G,uidSeq,gameMode,difficulty,campaignStage,opponentName,opponentCard,savedAt:Date.now()});}
+ lsSet(SAVE_KEY,{v:3,G,uidSeq,gameMode,difficulty,campaignStage,opponentName,opponentCard,savedAt:Date.now()});}
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
 function discardSave(){clearSave();renderStart();}
 function continueGame(){const d=savedGame();if(!d){renderStart();return;}
@@ -1030,8 +1071,8 @@ function lethalWarn(){
 function pace(ms){return delay(Math.round(ms*speedFactor));}
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function newPlayer(){return{lp:4000,deck:shuffle(CARDS.map(c=>inst(c.id))),hand:[],monsters:[null,null,null,null],
-  spells:[null,null,null,null],field:null,gy:[],banished:[],extra:EXTRA.map(c=>inst(c.id)),chamadoSerial:-1,cidadelaSerial:-1};}
+function newPlayer(){return{lp:4000,deck:shuffle(CARDS.map(c=>inst(c.id))),hand:[],monsters:[null,null,null],
+  spells:[null,null,null],field:null,gy:[],banished:[],extra:EXTRA.map(c=>inst(c.id)),chamadoSerial:-1,cidadelaSerial:-1};}
 function startGame(mode,stage){
   closeSheet(null);
   if(mode)gameMode=mode;
@@ -1358,14 +1399,36 @@ function render(){
      '<button class="pile" onclick="showPile('+CPU+',\'extra\')"><span>Extra</span><b>'+cpu.extra.length+"</b></button></div>"+
      '<div class="handbacks" aria-label="Mão da CPU: '+cpu.hand.length+' cartas">'+
      cpu.hand.map(()=>"<i></i>").join("")+"</div></div>";
-  /* campo 4 + 4 */
+  /* campo 3 + 3 */
   h+='<main class="board">';
   h+='<div class="zone-row sts">'+cpu.spells.map((_,i)=>slotST(CPU,i)).join("")+"</div>";
   h+='<div class="zone-row mons">'+cpu.monsters.map((_,i)=>slotMon(CPU,i)).join("")+"</div>";
-  h+='<div class="midline">'+fieldChip(CPU)+
+  /* faixa central: fases + Extra + ação de fase/Encerrar + Configurações (ganha espaço embaixo) */
+  const extraReady=myTurn&&!busy&&G.phase!=="battle"&&me.extra.some(e=>canSummonExtra(ME,e));
+  let midBtns='<button class="btn small midbtn" onclick="showExtra()"'+(extraReady?' style="background:linear-gradient(180deg,#ffb03a,#e0641e);color:#2a1400;font-weight:700"':"")+'>Extra '+me.extra.length+'</button>';
+  if(myTurn&&!busy){
+    if(G.phase==="main1"&&!G.firstTurn){
+      midBtns+='<button class="btn primary midbtn" onclick="goPhase(\'battle\')">⚔️ Batalha</button>';
+      midBtns+='<button class="btn small midbtn" onclick="endMyTurn()">Encerrar turno ⏭</button>';
+    }else if(G.phase==="main1"){
+      midBtns+='<button class="btn primary midbtn" onclick="endMyTurn()">Encerrar turno ⏭</button>';
+    }else if(G.phase==="battle"){
+      midBtns+='<button class="btn primary midbtn" onclick="goPhase(\'main2\')">Principal 2</button>';
+      midBtns+='<button class="btn small midbtn" onclick="endMyTurn()">Encerrar turno ⏭</button>';
+    }else if(G.phase==="main2"){
+      midBtns+='<button class="btn primary midbtn" onclick="endMyTurn()">Encerrar turno ⏭</button>';
+    }
+  }else if(G.winner>=0){
+    midBtns+='<button class="btn gold midbtn" onclick="startGame()">🔁 Jogar de novo</button>';
+  }else{
+    midBtns+='<p class="waiting midwait">🤖 CPU jogando…</p>';
+  }
+  midBtns+='<button class="btn small midbtn gear-mid" onclick="showSettings()" aria-label="Abrir configurações">⚙️</button>';
+  h+='<div class="midcontrols"><div class="midline">'+fieldChip(CPU)+
      '<div class="phasepills"><span class="'+(G.phase==="main1"?"on":"")+'">Principal 1</span>'+
      '<span class="'+(G.phase==="battle"?"on":"")+'">⚔️ Batalha</span>'+
-     '<span class="'+(G.phase==="main2"?"on":"")+'">Principal 2</span></div>'+fieldChip(ME)+"</div>";
+     '<span class="'+(G.phase==="main2"?"on":"")+'">Principal 2</span></div>'+fieldChip(ME)+'</div>'+
+     '<div class="midbtns">'+midBtns+"</div></div>";
   if(selectedAttacker&&monstersOf(CPU).length===0&&G.phase==="battle"&&myTurn){
     const f=findMon(selectedAttacker);
     if(f)h+='<div class="banner show">⚔️ '+esc(C(f.mon.id).name)+' pode atacar direto ('+effAtk(ME,f.mon)+' de dano)! '+
@@ -1392,29 +1455,8 @@ function render(){
         '. Arraste para uma zona brilhante ou toque para ver as opções">'+
         '<img src="'+img(c.id)+'" alt="">'+(tag?'<span class="tag">'+tag+"</span>":"")+"</button>";
     }).join("")+(n===0?'<p style="color:var(--muted);font-weight:700">Mão vazia — compre no próximo turno.</p>':"")+"</div></div>";
-  /* embaixo: ferramentas discretas + ação de fase (esq.) e seu retrato com LP (dir.) */
-  h+='<div class="bottombar"><div class="tools">';
-  const extraReady=myTurn&&!busy&&G.phase!=="battle"&&me.extra.some(e=>canSummonExtra(ME,e));
-  h+='<button class="btn small" onclick="showExtra()"'+(extraReady?' style="background:linear-gradient(180deg,#ffb03a,#e0641e);color:#2a1400;font-weight:700"':"")+'>Extra '+me.extra.length+'</button>';
-  h+='<button class="btn small gear-main" onclick="showSettings()" aria-label="Abrir configurações">⚙️ Configurações</button></div>';
-  h+='<div class="phasetools">';
-  if(myTurn&&!busy){
-    if(G.phase==="main1"&&!G.firstTurn){
-      h+='<button class="btn primary" onclick="goPhase(\'battle\')">⚔️ Batalha</button>';
-      h+='<button class="btn small" onclick="endMyTurn()">Encerrar turno ⏭</button>';
-    }else if(G.phase==="main1"){
-      h+='<button class="btn primary" onclick="endMyTurn()">Encerrar turno ⏭</button>';
-    }else if(G.phase==="battle"){
-      h+='<button class="btn primary" onclick="goPhase(\'main2\')">Principal 2</button>';
-    }else if(G.phase==="main2"){
-      h+='<button class="btn primary" onclick="endMyTurn()">Encerrar turno ⏭</button>';
-    }
-  }else if(G.winner>=0){
-    h+='<button class="btn gold" onclick="startGame()">🔁 Jogar de novo</button>';
-  }else{
-    h+='<p class="waiting">🤖 CPU jogando…<br>suas armadilhas podem responder!</p>';
-  }
-  h+="</div>"+duelistBar(ME)+"</div></div>";
+  /* embaixo: só o jogador (PV) — controles foram para a faixa central */
+  h+='<div class="bottombar">'+duelistBar(ME)+"</div></div>";
   app.innerHTML=h;
   G.players.forEach(pl=>pl.monsters.forEach(m=>{if(m)m.justSummoned=false;}));
   saveGame();
@@ -1574,7 +1616,7 @@ function showRules(){
   openSheet("<h2>Como jogar — duelo reduzido</h2><ul class='rules'>"+
   "<li><b>4000 PV</b> para cada um. Quem zerar os PV do oponente (ou deixar o oponente sem cartas para comprar) vence.</li>"+
   "<li>Mão inicial de <b>5 cartas</b>; compre 1 no início de cada turno seu (menos no 1º turno da partida, e nele também não há Batalha).</li>"+
-  "<li>Fases: <b>Principal 1 → Batalha → Principal 2 → Fim</b>. Use os botões abaixo da sua mão.</li>"+
+  "<li>Fases: <b>Principal 1 → Batalha → Principal 2 → Fim</b>. Use os botões na faixa central do campo.</li>"+
   "<li><b>1 Invocação-Normal por turno</b> (ou baixar 1 monstro virado para baixo em Defesa). Nível 5–6 pede 1 Tributo; Nível 7 pede 2.</li>"+
   "<li>Invocações-Especiais (Lâmina Veloz, Titã, Renascimento, Emboscada) não gastam a Invocação-Normal.</li>"+
   "<li>Na Batalha, <b>arraste seu monstro até o alvo</b> (ou toque nele e depois no alvo). Sem monstros do oponente, arraste até o retrato da CPU para atacar direto.</li>"+
@@ -1584,7 +1626,7 @@ function showRules(){
   "<li>Nesta versão reduzida, <b>todos os monstros do deck contam como “Forja Estelar”</b> para os efeitos.</li>"+
   "<li>Respostas em cadeia são simplificadas: o Selo do Silêncio Astral pode negar Magia/Armadilha do oponente pagando 500 PV.</li>"+
   "<li><b>Carta baixada é segredo:</b> ao destruir uma carta virada da CPU (Martelo, Titã, Explosão…), o jogo <b>não mostra</b> qual era — nem na escolha, nem no registro, nem no Cemitério.</li>"+
-  "<li>Campo reduzido: <b>4 zonas de monstro e 4 de Magia/Armadilha</b> para cada jogador.</li>"+
+  "<li>Campo reduzido: <b>3 zonas de monstro e 3 de Magia/Armadilha</b> para cada jogador.</li>"+
   "<li><b>Extra Deck (15)</b> para os dois: toque no botão <b>Extra</b> na sua Fase Principal. <b>Fusão</b>: envie as 2 matérias do campo ao Cemitério (sem Magia de Fusão). <b>Xyz</b>: 2 monstros do mesmo Nível viram matérias empilhadas — desassocie para usar o efeito. <b>Link</b>: envie monstros igual ao Valor Link; Link não tem DEF e nunca fica em Defesa.</li>"+
   "<li>Jogue com o <b>celular em pé</b>. O botão 🐢/⚡ Ritmo muda a velocidade das animações da CPU, e o 📋 Registro mostra tudo que aconteceu.</li></ul>"+
   '<div class="actions"><button class="btn primary" onclick="closeSheet(null)">Entendi, bora duelar!</button></div>');
