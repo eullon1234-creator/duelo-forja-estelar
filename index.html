@@ -813,6 +813,31 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold);outl
 @media (max-width:380px){.modegrid{grid-template-columns:1fr}.modecard{min-height:58px}.statgrid{grid-template-columns:repeat(2,1fr)}
  .tools .btn.small{font-size:10.5px}.phasetools{width:96px}}
 @media (prefers-reduced-motion:reduce){.lethal{animation:none}}
+
+/* ===== v3: menu organizado + configurações na partida ===== */
+.hero{justify-content:flex-start;padding:18px 14px 20px;gap:10px}
+.menu-top{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:460px;margin:0 auto}
+.menu-brand{font-weight:800;letter-spacing:.14em;color:#bfe6ff;font-size:13px}
+.gearbtn{min-width:48px;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:rgba(8,18,56,.9);color:var(--text);font-size:24px;box-shadow:0 0 14px rgba(47,123,255,.35)}
+.hero .sigil{font-size:42px}.hero h1{font-size:clamp(36px,11vw,54px);margin:0}
+.hero .subtitle{font-size:15.5px;margin:0 auto;max-width:430px}
+.menu-panel{width:100%;max-width:460px;margin:0 auto;background:linear-gradient(180deg,rgba(16,34,92,.82),rgba(5,13,48,.88));border:1px solid rgba(87,182,255,.55);border-radius:18px;padding:12px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.menu-panel h2{font-family:Cinzel,serif;font-size:16px;letter-spacing:.08em;margin:0 0 8px;color:#ffe9b0;text-align:left}
+.menu-panel .modegrid,.menu-panel .diffrow,.menu-panel .campaign,.menu-panel .statgrid{margin:0}
+.menu-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:460px;margin:0 auto}
+.menu-actions .btn{min-height:50px;font-size:16px}
+.menu-start{width:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.menu-start .btn{min-height:56px;font-size:18px}
+.continue-card{border-color:var(--gold);background:linear-gradient(180deg,rgba(107,61,8,.9),rgba(43,24,4,.92))}
+.continue-card .btn{width:100%;margin-top:6px}
+.vs{margin:2px auto}
+.tools .btn.small{min-height:44px;font-size:15px}
+.tools .gear-main{flex:0 0 132px}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.cfg-grid .btn{min-height:52px;font-size:16px}
+.cfg-sec{font-family:Cinzel,serif;color:#ffe9b0;letter-spacing:.06em;margin:16px 0 6px;font-size:16px}
+.cfg-note{color:var(--muted);font-size:14px;font-weight:600}
+@media (max-width:380px){.modegrid{grid-template-columns:1fr 1fr 1fr}.modecard{min-height:82px;padding:8px 3px}.modecard b{font-size:14px}.modecard span{font-size:11px}.statgrid{grid-template-columns:repeat(4,1fr)}.statgrid b{font-size:17px}.tools .gear-main{flex-basis:118px}}
 </style>
 </head>
 <body>
@@ -907,7 +932,7 @@ let speedFactor=1, highlightUid=0, targetUidFx=0;
 /* ===== v2: modos / dificuldade / campanha / estatísticas / salvar ===== */
 const SAVE_KEY="forja-save-v2",PREF_KEY="forja-prefs-v2",STATS_KEY="forja-stats-v2",CAMP_KEY="forja-campaign-v2";
 let gameMode="quick",difficulty="normal",campaignStage=0,opponentName="CPU FORJA",opponentCard=10;
-let vibrationOn=true,coachOn=true;
+let vibrationOn=true,coachOn=true,nextDifficulty=null;
 const DIFFS={easy:{label:"Fácil",icon:"🌱"},normal:{label:"Normal",icon:"⚔️"},legendary:{label:"Lendário",icon:"👑"}};
 const OPPONENTS=[
  {name:"Batedor Novato",card:2,diff:"easy",desc:"Aprende com você · Fácil"},
@@ -921,15 +946,15 @@ let stats=Object.assign({wins:0,losses:0,streak:0,bestStreak:0,points:0,stars:0,
 let campaign=Object.assign({unlocked:0,stars:[0,0,0,0,0]},lsGet(CAMP_KEY,{}));
 (function(){const pr=lsGet(PREF_KEY,{});if(pr.difficulty&&DIFFS[pr.difficulty])difficulty=pr.difficulty;
  if(typeof pr.soundOn==="boolean")soundOn=pr.soundOn;if(pr.speedFactor)speedFactor=pr.speedFactor;
- if(typeof pr.vibrationOn==="boolean")vibrationOn=pr.vibrationOn;if(typeof pr.coachOn==="boolean")coachOn=pr.coachOn;})();
-function savePrefs(){lsSet(PREF_KEY,{difficulty,soundOn,speedFactor,vibrationOn,coachOn});}
+ if(typeof pr.vibrationOn==="boolean")vibrationOn=pr.vibrationOn;if(typeof pr.coachOn==="boolean")coachOn=pr.coachOn;if(pr.nextDifficulty&&DIFFS[pr.nextDifficulty])nextDifficulty=pr.nextDifficulty;})();
+function savePrefs(){lsSet(PREF_KEY,{difficulty,soundOn,speedFactor,vibrationOn,coachOn,nextDifficulty});}
 function buzz(ms){if(vibrationOn&&navigator.vibrate)try{navigator.vibrate(ms);}catch(e){}}
 function aiSkill(){return difficulty==="legendary"?2:difficulty==="normal"?1:0;}
 function blunder(){const c=[.35,.08,0][aiSkill()];return Math.random()<c;}
 function setDifficulty(d){difficulty=d;savePrefs();if(!started)renderStart();else render();}
 function setMode(m){gameMode=m;if(m==="training")difficulty="easy";savePrefs();renderStart();}
 function toggleVibration(){vibrationOn=!vibrationOn;savePrefs();buzz(30);if(!started)renderStart();else render();}
-function toggleCoach(){coachOn=!coachOn;savePrefs();render();}
+function toggleCoach(){coachOn=!coachOn;savePrefs();if(started)render();}
 function savedGame(){const d=lsGet(SAVE_KEY,null);
  return(d&&d.G&&d.G.players&&d.G.winner<0)?d:null;}
 function saveGame(){if(!started||!G||G.winner>=0||busy||G.turn!==ME)return;
@@ -1014,7 +1039,8 @@ function startGame(mode,stage){
     campaignStage=(typeof stage==="number")?stage:Math.min(campaign.unlocked,4);
     const op=OPPONENTS[campaignStage];
     opponentName=op.name;opponentCard=op.card;difficulty=op.diff;
-  }else{opponentName=gameMode==="training"?"CPU TREINADORA":"CPU FORJA";opponentCard=10;}
+  }else{opponentName=gameMode==="training"?"CPU TREINADORA":"CPU FORJA";opponentCard=10;
+    if(nextDifficulty){difficulty=nextDifficulty;nextDifficulty=null;savePrefs();}}
   uidSeq=1;clearSave();
   G={players:[newPlayer(),newPlayer()],turn:ME,serial:1,turnCount:1,phase:"main1",normalUsed:false,
      firstTurn:true,winner:-1,log:[],mode:gameMode,difficulty,stage:campaignStage,recorded:false};
@@ -1370,13 +1396,7 @@ function render(){
   h+='<div class="bottombar"><div class="tools">';
   const extraReady=myTurn&&!busy&&G.phase!=="battle"&&me.extra.some(e=>canSummonExtra(ME,e));
   h+='<button class="btn small" onclick="showExtra()"'+(extraReady?' style="background:linear-gradient(180deg,#ffb03a,#e0641e);color:#2a1400;font-weight:700"':"")+'>Extra '+me.extra.length+'</button>';
-  h+='<button class="btn small" onclick="showAlbum()">Cartas</button>';
-  h+='<button class="btn small" onclick="showRules()">Regras</button>';
-  h+='<button class="btn small" onclick="showLog()">Log</button>';
-  h+='<button class="btn small" onclick="toggleSpeed()">'+(speedFactor===1?"Ritmo":"Rápido")+"</button>";
-  h+='<button class="btn small" onclick="toggleSound()">'+(soundOn?"Som ✓":"Som ✕")+"</button>";
-  h+='<button class="btn small" onclick="toggleVibration()">'+(vibrationOn?"Vibra ✓":"Vibra ✕")+"</button>";
-  h+='<button class="btn small" onclick="goHome()">Menu</button></div>';
+  h+='<button class="btn small gear-main" onclick="showSettings()" aria-label="Abrir configurações">⚙️ Configurações</button></div>';
   h+='<div class="phasetools">';
   if(myTurn&&!busy){
     if(G.phase==="main1"&&!G.firstTurn){
@@ -1420,34 +1440,57 @@ function renderStart(){
        '<span class="st">'+(locked?"🔒":"★".repeat(st)+"☆".repeat(3-st))+"</span></button>";}).join("")+"</div>";
   }
   app.innerHTML=
-  '<div class="hero"><div class="sigil">⚒</div><h1>FORJA ESTELAR</h1>'+
-  "<p>Duelo com as suas 20 cartas + <b>Extra Deck de 15</b> (Fusão, Xyz e Link): <b>4000 Pontos de Vida</b>, mão de 5, "+
-  "<b>4 zonas de monstro e 4 de Magia/Armadilha</b>. Celular em pé, arraste ou toque.</p>"+
-  (sv?'<div class="startbtns"><button class="btn gold" onclick="continueGame()">▶️ Continuar partida salva (Turno '+sv.G.turnCount+
-      " · "+Math.max(0,sv.G.players[ME].lp)+" × "+Math.max(0,sv.G.players[CPU].lp)+' PV)</button>'+
-      '<button class="btn small" onclick="discardSave()">Descartar partida salva</button></div>':"")+
-  '<div class="modegrid">'+
-   modeBtn("quick","⚡","Duelo rápido","Partida única contra a CPU")+
-   modeBtn("campaign","🗺️","Campanha","5 oponentes, progresso salvo")+
-   modeBtn("training","🎓","Treino","Dicas do treinador, sem contar pontos")+"</div>"+
-  (gameMode!=="campaign"?'<div class="diffrow">'+diffBtn("easy")+diffBtn("normal")+diffBtn("legendary")+"</div>":"")+
-  camp+
-  '<div class="vs"><div class="side"><div class="avatar"><img src="'+img(1)+'" alt=""></div><b>EULLON</b><span>LP 4000</span></div>'+
+  '<div class="hero"><div class="menu-top"><span class="menu-brand">⚒ FORJA ESTELAR</span>'+
+  '<button class="gearbtn" onclick="showSettings()" aria-label="Abrir configurações">⚙️</button></div>'+
+  '<div class="sigil">⚒</div><h1>FORJA ESTELAR</h1>'+
+  '<p class="subtitle">Suas <b>20 cartas + Extra Deck de 15</b> contra a CPU.<br><b>4000 PV</b> · mão de 5 · arraste ou toque.</p>'+
+  (sv?'<section class="menu-panel continue-card"><h2>▶️ PARTIDA SALVA</h2><p>Turno '+sv.G.turnCount+
+      " · você "+Math.max(0,sv.G.players[ME].lp)+" × "+Math.max(0,sv.G.players[CPU].lp)+' PV</p>'+
+      '<button class="btn gold" onclick="continueGame()">Continuar de onde parei</button>'+
+      '<button class="btn small" onclick="discardSave()">Descartar partida salva</button></section>':"")+
+  '<section class="menu-panel"><h2>🎮 MODO DE JOGO</h2><div class="modegrid">'+
+   modeBtn("quick","⚡","Rápido","Partida única")+
+   modeBtn("campaign","🗺️","Campanha","5 oponentes")+
+   modeBtn("training","🎓","Treino","Com dicas")+"</div>"+
+  (gameMode!=="campaign"?'<h2 style="margin-top:12px">⚔️ DIFICULDADE</h2><div class="diffrow">'+diffBtn("easy")+diffBtn("normal")+diffBtn("legendary")+"</div>":"")+
+  camp+"</section>"+
+  '<section class="menu-panel"><div class="vs"><div class="side"><div class="avatar"><img src="'+img(1)+'" alt=""></div><b>EULLON</b><span>LP 4000</span></div>'+
   '<div class="x">VS</div><div class="side cpu"><div class="avatar"><img src="'+img(gameMode==="campaign"?OPPONENTS[Math.min(campaign.unlocked,4)].card:10)+'" alt=""></div><b>'+
   (gameMode==="campaign"?esc(OPPONENTS[Math.min(campaign.unlocked,4)].name):"CPU FORJA")+'</b><span>LP 4000</span></div></div>'+
   '<div class="statgrid"><div><b>'+stats.wins+'</b><span>Vitórias</span></div><div><b>'+stats.losses+'</b><span>Derrotas</span></div>'+
-  '<div><b>'+stats.bestStreak+'</b><span>Melhor seq.</span></div><div><b>'+stats.points+'</b><span>Pontos ⭐'+stats.stars+"</span></div></div>"+
-  '<div class="startbtns"><button class="btn primary" onclick="startGame()">⚔️ '+
+  '<div><b>'+stats.bestStreak+'</b><span>Melhor seq.</span></div><div><b>'+stats.points+'</b><span>Pontos ⭐'+stats.stars+"</span></div></div></section>"+
+  '<div class="menu-start"><button class="btn primary" onclick="startGame()">⚔️ '+
    (gameMode==="campaign"?"Lutar contra o próximo oponente":gameMode==="training"?"Começar treino":"Começar o duelo")+"</button>"+
-  installBtnHtml()+
-  '<div class="setrow"><button class="btn small" onclick="toggleSound()">'+(soundOn?"Som ✓":"Som ✕")+'</button>'+
-  '<button class="btn small" onclick="toggleSpeed()">'+(speedFactor===1?"Ritmo normal":"Rápido ⚡")+'</button>'+
-  '<button class="btn small" onclick="toggleVibration()">'+(vibrationOn?"Vibração ✓":"Vibração ✕")+'</button>'+
-  '<button class="btn small" onclick="toggleCoach()">'+(coachOn?"Dicas ✓":"Dicas ✕")+"</button></div>"+
-  '<button class="btn" onclick="goFullscreen()">📱 Tela cheia (em pé)</button>'+
-  '<button class="btn" onclick="showAlbum()">🃏 Ver as 35 cartas (20 + Extra 15)</button>'+
+  installBtnHtml()+"</div>"+
+  '<div class="menu-actions"><button class="btn" onclick="showAlbum()">🃏 Cartas</button>'+
   '<button class="btn" onclick="showRules()">📜 Como jogar</button></div>'+
   "<footer>Fabricado por EULLON · 26/12/2026</footer></div>";
+}
+function cfgRefresh(fn){fn();showSettings();}
+function setNextDifficulty(d){if(started&&G&&G.winner<0){nextDifficulty=d;}else{difficulty=d;nextDifficulty=null;if(!started)renderStart();}savePrefs();showSettings();}
+function showSettings(){
+ const inGame=started&&G;
+ const sel=nextDifficulty||difficulty;
+ const diffBtn=d=>'<button class="'+(sel===d?"on":"")+'" onclick="setNextDifficulty(\''+d+'\')">'+DIFFS[d].icon+" "+DIFFS[d].label+"</button>";
+ openSheet("<h2>⚙️ Configurações</h2>"+
+  '<div class="cfg-sec">Jogo</div><div class="cfg-grid">'+
+  '<button class="btn" onclick="cfgRefresh(toggleSound)">'+(soundOn?"🔊 Som ligado":"🔇 Som desligado")+"</button>"+
+  '<button class="btn" onclick="cfgRefresh(toggleSpeed)">'+(speedFactor===1?"🐢 Ritmo normal":"⚡ Ritmo rápido")+"</button>"+
+  '<button class="btn" onclick="cfgRefresh(toggleVibration)">'+(vibrationOn?"📳 Vibração ligada":"📴 Vibração desligada")+"</button>"+
+  '<button class="btn" onclick="cfgRefresh(toggleCoach)">'+(coachOn?"🎓 Dicas ligadas":"🎓 Dicas desligadas")+"</button></div>"+
+  '<div class="cfg-sec">Dificuldade'+(inGame&&G.winner<0?" (próxima partida)":"")+'</div><div class="diffrow">'+
+  diffBtn("easy")+diffBtn("normal")+diffBtn("legendary")+"</div>"+
+  (inGame&&G.winner<0?'<p class="cfg-note">Atual: '+DIFFS[difficulty].label+'. A troca vale na próxima partida, sem mexer nesta.</p>':"")+
+  '<div class="cfg-sec">Tela e ajuda</div><div class="cfg-grid">'+
+  '<button class="btn" onclick="goFullscreen()">📱 Tela cheia</button>'+
+  '<button class="btn" onclick="showAlbum()">🃏 Cartas (35)</button>'+
+  '<button class="btn" onclick="showRules()">📜 Regras</button>'+
+  (inGame?'<button class="btn" onclick="showLog()">🧾 Registro</button>':"")+"</div>"+
+  '<div class="cfg-sec">Aplicativo</div>'+installBtnHtml()+
+  (inGame?'<div class="cfg-sec">Partida</div><div class="cfg-grid">'+
+   '<button class="btn" onclick="confirmRestart()">🔁 Reiniciar</button>'+
+   '<button class="btn" onclick="goHome()">🏠 Voltar ao menu</button></div>':"")+
+  '<div class="actions"><button class="btn primary" onclick="closeSheet(null)">'+(inGame?"Voltar ao duelo":"Voltar ao menu")+"</button></div>");
 }
 function toggleSound(){soundOn=!soundOn;savePrefs();if(soundOn)beep(700,.1);if(!started)renderStart();else render();}
 async function confirmRestart(){
